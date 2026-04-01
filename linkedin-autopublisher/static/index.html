@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Autopublisher</title>
+  <style>
+    :root {
+      --linkedin: #0A66C2;
+      --linkedin-dark: #004182;
+      --linkedin-light: #cce4f7;
+      --bg: #f3f2ef;
+      --surface: #ffffff;
+      --surface2: #f8f8f8;
+      --text: #1a1a1a;
+      --text-muted: #666;
+      --border: #e0e0e0;
+      --success: #057642;
+      --warning: #b46a00;
+      --danger: #cc1016;
+      --radius: 8px;
+      --shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a1a;
+        --surface: #242424;
+        --surface2: #2e2e2e;
+        --text: #e8e8e8;
+        --text-muted: #999;
+        --border: #3a3a3a;
+        --linkedin-light: #1a3a5c;
+        --shadow: 0 1px 4px rgba(0,0,0,.4);
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* NAV */
+    nav { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); }
+    .nav-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 4px; padding: 0 16px; }
+    .nav-logo { font-weight: 700; color: var(--linkedin); font-size: 1.1rem; padding: 12px 12px 12px 0; margin-right: 8px; white-space: nowrap; }
+    .nav-logo span { font-weight: 300; }
+    .tab-btn { background: none; border: none; cursor: pointer; padding: 14px 12px; font-size: 0.85rem; color: var(--text-muted); border-bottom: 3px solid transparent; transition: all .2s; white-space: nowrap; }
+    .tab-btn:hover { color: var(--linkedin); }
+    .tab-btn.active { color: var(--linkedin); border-bottom-color: var(--linkedin); font-weight: 600; }
+
+    /* LAYOUT */
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 16px; }
+    h3 { font-size: 1rem; font-weight: 600; margin-bottom: 10px; }
+
+    /* CARDS */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+
+    /* METRIC CARD */
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; box-shadow: var(--shadow); }
+    .metric-card .num { font-size: 2rem; font-weight: 700; color: var(--linkedin); }
+    .metric-card .label { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* STATUS BADGES */
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-ok { background: #e6f4ea; color: var(--success); }
+    .badge-err { background: #fce8e8; color: var(--danger); }
+    .badge-warn { background: #fff3cd; color: var(--warning); }
+    .badge-cat { background: var(--linkedin-light); color: var(--linkedin); }
+    .badge-pending { background: #fff3cd; color: var(--warning); }
+    .badge-done { background: #e6f4ea; color: var(--success); }
+
+    /* STATUS ROW */
+    .status-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .status-row:last-child { border-bottom: none; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot-ok { background: var(--success); }
+    .dot-err { background: var(--danger); }
+    .dot-warn { background: var(--warning); }
+
+    /* QUICK ACCESS */
+    .quick-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: box-shadow .2s, border-color .2s; text-align: center; }
+    .quick-card:hover { border-color: var(--linkedin); box-shadow: 0 2px 8px rgba(10,102,194,.15); }
+    .quick-card .icon { font-size: 1.8rem; margin-bottom: 8px; }
+    .quick-card .title { font-size: 0.85rem; font-weight: 600; }
+
+    /* FORM ELEMENTS */
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    input, textarea, select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.9rem; background: var(--surface2); color: var(--text); outline: none; transition: border-color .2s; }
+    input:focus, textarea:focus, select:focus { border-color: var(--linkedin); }
+    textarea { resize: vertical; min-height: 100px; }
+    .form-group { margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: var(--radius); font-size: 0.9rem; font-weight: 600; cursor: pointer; border: none; transition: background .2s, transform .1s; }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--linkedin); color: #fff; }
+    .btn-primary:hover { background: var(--linkedin-dark); }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--linkedin); color: var(--linkedin); }
+    .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+    /* TAGS */
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tag { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); cursor: pointer; font-size: 0.82rem; background: var(--surface2); color: var(--text); transition: all .2s; }
+    .tag.selected { background: var(--linkedin); color: #fff; border-color: var(--linkedin); }
+
+    /* CHAR COUNTER */
+    .char-counter { font-size: 0.78rem; text-align: right; margin-top: 4px; color: var(--text-muted); }
+    .char-counter.warn { color: var(--warning); font-weight: 600; }
+    .char-counter.over { color: var(--danger); font-weight: 600; }
+
+    /* LINKEDIN PREVIEW */
+    .preview-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: 560px; }
+    .preview-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--linkedin); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; flex-shrink: 0; }
+    .preview-name { font-weight: 700; font-size: 0.95rem; }
+    .preview-title { font-size: 0.78rem; color: var(--text-muted); }
+    .preview-body { font-size: 0.88rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+    .preview-actions { display: flex; gap: 16px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .preview-action { font-size: 0.8rem; color: var(--text-muted); cursor: pointer; }
+    .preview-action:hover { color: var(--linkedin); }
+
+    /* NEWS LIST */
+    .news-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; cursor: pointer; transition: box-shadow .2s; }
+    .news-item:hover { box-shadow: 0 2px 8px rgba(10,102,194,.15); border-color: var(--linkedin); }
+    .news-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+    .news-summary { font-size: 0.82rem; color: var(--text-muted); }
+    .news-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .news-source { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* QUEUE TABLE */
+    .queue-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    .queue-table th { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; }
+    .queue-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .queue-table tr:last-child td { border-bottom: none; }
+    .text-truncate { max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* LOADER */
+    .loader { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--linkedin); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* TOAST */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #222; color: #fff; padding: 12px 20px; border-radius: var(--radius); font-size: 0.88rem; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 9999; max-width: 320px; }
+    #toast.show { opacity: 1; }
+    #toast.toast-ok { background: var(--success); }
+    #toast.toast-err { background: var(--danger); }
+
+    /* EMPTY STATE */
+    .empty { text-align: center; color: var(--text-muted); padding: 32px 0; font-size: 0.9rem; }
+
+    /* SECTION DIVIDER */
+    .section-gap { margin-top: 24px; }
+
+    /* PROFILE FORM */
+    .profile-section { max-width: 480px; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">LinkedIn <span>Autopublisher</span></div>
+    <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="noticias">Descubrir</button>
+    <button class="tab-btn" data-tab="crear">Crear post</button>
+    <button class="tab-btn" data-tab="cola">Cola</button>
+    <button class="tab-btn" data-tab="perfil">Perfil</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
+  <div class="tab-panel active" id="tab-dashboard">
+    <h2>Dashboard</h2>
+    <div class="grid-4" id="metrics-row">
+      <div class="metric-card"><div class="num" id="m-programados">0</div><div class="label">Programados</div></div>
+      <div class="metric-card"><div class="num" id="m-pendientes">0</div><div class="label">Pendientes</div></div>
+      <div class="metric-card"><div class="num" id="m-publicados">0</div><div class="label">Publicados</div></div>
+      <div class="metric-card"><div class="num" id="m-noticias">0</div><div class="label">Noticias guardadas</div></div>
+    </div>
+
+    <div class="grid-2 section-gap">
+      <div class="card">
+        <h3>Estado del sistema</h3>
+        <div id="health-status"><div class="status-row"><span class="loader"></span><span>Comprobando...</span></div></div>
+      </div>
+      <div class="card">
+        <h3>Acceso rápido</h3>
+        <div class="grid-2" style="gap:10px">
+          <div class="quick-card" onclick="goTab('noticias')"><div class="icon">&#128240;</div><div class="title">Descubrir noticias</div></div>
+          <div class="quick-card" onclick="goTab('crear')"><div class="icon">&#9997;&#65039;</div><div class="title">Crear post</div></div>
+          <div class="quick-card" onclick="goTab('cola')"><div class="icon">&#128197;</div><div class="title">Cola de posts</div></div>
+          <div class="quick-card" onclick="goTab('perfil')"><div class="icon">&#128100;</div><div class="title">Mi perfil</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2 section-gap">
+      <div class="card">
+        <h3>Proximas publicaciones</h3>
+        <div id="dash-queue-list"><div class="empty">Sin posts programados</div></div>
+      </div>
+      <div class="card">
+        <h3>Ultimas noticias buscadas</h3>
+        <div id="dash-news-list"><div class="empty">Sin noticias guardadas</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ NOTICIAS ═══════════════════════ -->
+  <div class="tab-panel" id="tab-noticias">
+    <h2>Descubrir noticias</h2>
+    <div class="card">
+      <div class="form-group">
+        <label>Categorias</label>
+        <div class="tags" id="cat-tags">
+          <span class="tag" data-cat="Tecnologia">Tecnologia</span>
+          <span class="tag" data-cat="IA y ML">IA y ML</span>
+          <span class="tag" data-cat="Negocios">Negocios</span>
+          <span class="tag" data-cat="Finanzas">Finanzas</span>
+          <span class="tag" data-cat="Startups">Startups</span>
+          <span class="tag" data-cat="Liderazgo">Liderazgo</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="news-keyword">Palabra clave adicional</label>
+        <input type="text" id="news-keyword" placeholder="Ej: ChatGPT, automatizacion..." />
+      </div>
+      <button class="btn btn-primary" id="btn-buscar" onclick="buscarNoticias()">&#128269; Buscar noticias</button>
+    </div>
+    <div id="news-results" class="section-gap"></div>
+  </div>
+
+  <!-- ═══════════════════════ CREAR POST ═══════════════════════ -->
+  <div class="tab-panel" id="tab-crear">
+    <h2>Crear post</h2>
+    <div class="grid-2" style="align-items:start">
+      <div>
+        <div class="card">
+          <div class="form-group">
+            <label for="post-contenido">Contenido fuente</label>
+            <textarea id="post-contenido" rows="5" placeholder="Pega aqui la noticia, idea o tema del post..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="post-tono">Tono</label>
+              <select id="post-tono">
+                <option>Profesional</option>
+                <option>Reflexivo</option>
+                <option>Inspirador</option>
+                <option>Educativo</option>
+                <option>Conversacional</option>
+                <option>Analitico</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="post-hashtags">Numero de hashtags</label>
+              <input type="number" id="post-hashtags" value="4" min="0" max="20" />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btn-generar" onclick="generarPost()">&#10024; Generar con IA</button>
+        </div>
+
+        <div class="card section-gap">
+          <div class="form-group">
+            <label for="post-generado">Post generado (editable)</label>
+            <textarea id="post-generado" rows="8" placeholder="El post generado aparecera aqui..." oninput="updateCounter()"></textarea>
+            <div class="char-counter" id="char-count">0 / 3000</div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="post-fecha">Fecha de publicacion</label>
+              <input type="date" id="post-fecha" />
+            </div>
+            <div class="form-group">
+              <label for="post-hora">Hora</label>
+              <input type="time" id="post-hora" value="09:00" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="guardarOutlook()">&#128197; Guardar en Outlook</button>
+            <button class="btn btn-primary" onclick="publicarLinkedIn()">&#128279; Publicar ahora en LinkedIn</button>
+            <button class="btn btn-secondary" onclick="agregarCola()">&#43; Agregar a la cola</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="position:sticky;top:70px">
+          <h3>Vista previa</h3>
+          <div class="preview-card">
+            <div class="preview-header">
+              <div class="avatar" id="preview-avatar">LI</div>
+              <div>
+                <div class="preview-name" id="preview-name">Tu nombre</div>
+                <div class="preview-title" id="preview-job">Tu cargo</div>
+              </div>
+            </div>
+            <div class="preview-body" id="preview-body">El texto del post aparecera aqui...</div>
+            <div class="preview-actions">
+              <span class="preview-action">&#128077; Me gusta</span>
+              <span class="preview-action">&#128172; Comentar</span>
+              <span class="preview-action">&#8617; Compartir</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ COLA ═══════════════════════ -->
+  <div class="tab-panel" id="tab-cola">
+    <h2>Cola de publicaciones</h2>
+    <div class="grid-4" style="margin-bottom:16px">
+      <div class="metric-card"><div class="num" id="q-total">0</div><div class="label">Total</div></div>
+      <div class="metric-card"><div class="num" id="q-pending">0</div><div class="label">Pendientes</div></div>
+      <div class="metric-card"><div class="num" id="q-done">0</div><div class="label">Publicados</div></div>
+      <div class="metric-card"><div class="num" id="q-today">0</div><div class="label">Hoy</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 style="margin:0">Posts programados</h3>
+        <button class="btn btn-secondary btn-sm" onclick="sincronizarOutlook()">&#8635; Sincronizar Outlook</button>
+      </div>
+      <div id="queue-container"><div class="empty">Sin posts en la cola</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ PERFIL ═══════════════════════ -->
+  <div class="tab-panel" id="tab-perfil">
+    <h2>Mi perfil</h2>
+    <div class="card profile-section">
+      <div class="form-group">
+        <label for="profile-name">Nombre completo</label>
+        <input type="text" id="profile-name" placeholder="Ej: Maria Garcia" oninput="saveProfile()" />
+      </div>
+      <div class="form-group">
+        <label for="profile-job">Cargo</label>
+        <input type="text" id="profile-job" placeholder="Ej: Directora de Marketing" oninput="saveProfile()" />
+      </div>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-top:8px">Estos datos se muestran en la vista previa del post y se guardan localmente en el navegador.</p>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════ STATE ═══════════════════════
+const state = {
+  queue: [],
+  savedNews: [],
+};
+
+// ═══════════════════════ TABS ═══════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => goTab(btn.dataset.tab));
+});
+
+function goTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'cola') renderQueue();
+  if (name === 'dashboard') renderDashboard();
+}
+
+// ═══════════════════════ TOAST ═══════════════════════
+let toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' toast-' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3200);
+}
+
+// ═══════════════════════ HEALTH CHECK ═══════════════════════
+async function checkHealth() {
+  const el = document.getElementById('health-status');
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    const anthr = d.anthropic_configurado;
+    const ms = d.microsoft_configurado;
+    el.innerHTML = `
+      <div class="status-row">
+        <span class="dot ${d.status === 'ok' ? 'dot-ok' : 'dot-err'}"></span>
+        <span>Servidor</span>
+        <span class="badge ${d.status === 'ok' ? 'badge-ok' : 'badge-err'}">${d.status === 'ok' ? 'OK' : 'Error'}</span>
+      </div>
+      <div class="status-row">
+        <span class="dot ${anthr ? 'dot-ok' : 'dot-warn'}"></span>
+        <span>Anthropic API</span>
+        <span class="badge ${anthr ? 'badge-ok' : 'badge-warn'}">${anthr ? 'Configurado' : 'Sin configurar'}</span>
+      </div>
+      <div class="status-row">
+        <span class="dot ${ms ? 'dot-ok' : 'dot-warn'}"></span>
+        <span>Microsoft 365</span>
+        <span class="badge ${ms ? 'badge-ok' : 'badge-warn'}">${ms ? 'Conectado' : 'Sin configurar'}</span>
+      </div>`;
+  } catch {
+    el.innerHTML = `<div class="status-row"><span class="dot dot-err"></span><span>No se pudo conectar con el servidor</span></div>`;
+  }
+}
+
+// ═══════════════════════ PROFILE ═══════════════════════
+function loadProfile() {
+  const name = localStorage.getItem('li_name') || '';
+  const job = localStorage.getItem('li_job') || '';
+  document.getElementById('profile-name').value = name;
+  document.getElementById('profile-job').value = job;
+  updatePreviewProfile();
+}
+
+function saveProfile() {
+  localStorage.setItem('li_name', document.getElementById('profile-name').value);
+  localStorage.setItem('li_job', document.getElementById('profile-job').value);
+  updatePreviewProfile();
+}
+
+function updatePreviewProfile() {
+  const name = localStorage.getItem('li_name') || 'Tu nombre';
+  const job = localStorage.getItem('li_job') || 'Tu cargo';
+  document.getElementById('preview-name').textContent = name;
+  document.getElementById('preview-job').textContent = job;
+  const initials = name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase() || 'LI';
+  document.getElementById('preview-avatar').textContent = initials;
+}
+
+// ═══════════════════════ NOTICIAS ═══════════════════════
+document.querySelectorAll('#cat-tags .tag').forEach(t => {
+  t.addEventListener('click', () => t.classList.toggle('selected'));
+});
+
+async function buscarNoticias() {
+  const cats = [...document.querySelectorAll('#cat-tags .tag.selected')].map(t => t.dataset.cat);
+  const kw = document.getElementById('news-keyword').value.trim();
+  const btn = document.getElementById('btn-buscar');
+  const resultsEl = document.getElementById('news-results');
+
+  if (cats.length === 0 && !kw) { toast('Selecciona al menos una categoria o escribe una palabra clave', 'err'); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loader"></span> Buscando...';
+  resultsEl.innerHTML = '';
+
+  try {
+    const r = await fetch('/api/buscar-noticias', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categorias: cats, keyword: kw }),
+    });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Error del servidor'); }
+    const d = await r.json();
+    const noticias = d.noticias || [];
+
+    if (noticias.length === 0) {
+      resultsEl.innerHTML = '<div class="empty">No se encontraron noticias. Intenta con otras categorias.</div>';
+    } else {
+      state.savedNews = noticias;
+      resultsEl.innerHTML = noticias.map((n, i) => `
+        <div class="news-item" onclick="loadNewsToPost(${i})">
+          <div class="news-title">${esc(n.title)}</div>
+          <div class="news-summary">${esc(n.summary)}</div>
+          <div class="news-meta">
+            <span class="badge badge-cat">${esc(n.category)}</span>
+            <span class="news-source">${esc(n.source)}</span>
+          </div>
+        </div>`).join('');
+      toast(`${noticias.length} noticias encontradas`, 'ok');
+      updateMetrics();
+    }
+  } catch (err) {
+    resultsEl.innerHTML = `<div class="empty">Error: ${esc(err.message)}</div>`;
+    toast('Error al buscar noticias: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '&#128269; Buscar noticias';
+  }
+}
+
+function loadNewsToPost(idx) {
+  const n = state.savedNews[idx];
+  if (!n) return;
+  document.getElementById('post-contenido').value = `${n.title}\n\n${n.summary}\n\nFuente: ${n.source}`;
+  goTab('crear');
+  toast('Noticia cargada en Crear post', 'ok');
+}
+
+// ═══════════════════════ GENERAR POST ═══════════════════════
+async function generarPost() {
+  const contenido = document.getElementById('post-contenido').value.trim();
+  if (!contenido) { toast('Escribe o pega contenido fuente primero', 'err'); return; }
+
+  const btn = document.getElementById('btn-generar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loader"></span> Generando...';
+
+  try {
+    const r = await fetch('/api/generar-post', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contenido,
+        tono: document.getElementById('post-tono').value,
+        hashtags: parseInt(document.getElementById('post-hashtags').value) || 4,
+        idioma: 'es',
+      }),
+    });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Error del servidor'); }
+    const d = await r.json();
+    document.getElementById('post-generado').value = d.post;
+    updateCounter();
+    toast('Post generado correctamente', 'ok');
+  } catch (err) {
+    toast('Error: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '&#10024; Generar con IA';
+  }
+}
+
+function updateCounter() {
+  const txt = document.getElementById('post-generado').value;
+  const len = txt.length;
+  const el = document.getElementById('char-count');
+  el.textContent = `${len} / 3000`;
+  el.className = 'char-counter' + (len > 3000 ? ' over' : len >= 2500 ? ' warn' : '');
+  document.getElementById('preview-body').textContent = txt || 'El texto del post aparecera aqui...';
+}
+
+// ═══════════════════════ OUTLOOK ═══════════════════════
+async function guardarOutlook() {
+  const texto = document.getElementById('post-generado').value.trim();
+  const fecha = document.getElementById('post-fecha').value;
+  const hora = document.getElementById('post-hora').value;
+  if (!texto) { toast('Genera o escribe el post primero', 'err'); return; }
+  if (!fecha) { toast('Selecciona una fecha', 'err'); return; }
+
+  try {
+    const r = await fetch('/api/outlook/evento', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texto, fecha, hora: hora || '09:00', titulo: 'Publicar post en LinkedIn' }),
+    });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Error del servidor'); }
+    toast('Evento creado en Outlook correctamente', 'ok');
+    agregarCola(fecha, hora, texto);
+  } catch (err) {
+    toast('Error al guardar en Outlook: ' + err.message, 'err');
+  }
+}
+
+async function sincronizarOutlook() {
+  try {
+    const r = await fetch('/api/outlook/eventos');
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Error'); }
+    const d = await r.json();
+    (d.eventos || []).forEach(ev => {
+      if (!state.queue.find(q => q.id === ev.id)) {
+        state.queue.push({ id: ev.id, date: ev.date, text: ev.text, status: ev.status || 'pendiente' });
+      }
+    });
+    renderQueue();
+    updateMetrics();
+    toast(`${d.eventos.length} eventos sincronizados`, 'ok');
+  } catch (err) {
+    toast('Error al sincronizar: ' + err.message, 'err');
+  }
+}
+
+// ═══════════════════════ QUEUE ═══════════════════════
+function agregarCola(fecha, hora, texto) {
+  const f = fecha || document.getElementById('post-fecha').value;
+  const h = hora || document.getElementById('post-hora').value || '09:00';
+  const t = texto || document.getElementById('post-generado').value.trim();
+  if (!t) { toast('No hay post para agregar', 'err'); return; }
+  const id = 'local-' + Date.now();
+  state.queue.push({ id, date: f ? `${f}T${h}:00` : new Date().toISOString(), text: t, status: 'pendiente' });
+  renderQueue();
+  updateMetrics();
+  toast('Post agregado a la cola', 'ok');
+}
+
+function publicarDesdeQueue(id) {
+  const item = state.queue.find(q => q.id === id);
+  if (!item) return;
+  const url = 'https://www.linkedin.com/sharing/share-offsite/?text=' + encodeURIComponent(item.text);
+  window.open(url, '_blank');
+  item.status = 'publicado';
+  renderQueue();
+  updateMetrics();
+}
+
+function renderQueue() {
+  const el = document.getElementById('queue-container');
+  const today = new Date().toISOString().split('T')[0];
+
+  // Update metrics
+  const total = state.queue.length;
+  const pending = state.queue.filter(q => q.status === 'pendiente').length;
+  const done = state.queue.filter(q => q.status === 'publicado').length;
+  const todayCount = state.queue.filter(q => q.date && q.date.startsWith(today)).length;
+  document.getElementById('q-total').textContent = total;
+  document.getElementById('q-pending').textContent = pending;
+  document.getElementById('q-done').textContent = done;
+  document.getElementById('q-today').textContent = todayCount;
+
+  if (total === 0) { el.innerHTML = '<div class="empty">Sin posts en la cola</div>'; return; }
+
+  el.innerHTML = `<table class="queue-table">
+    <thead><tr><th>Fecha</th><th>Post</th><th>Estado</th><th>Accion</th></tr></thead>
+    <tbody>${state.queue.map(q => `
+      <tr>
+        <td style="white-space:nowrap">${formatDate(q.date)}</td>
+        <td><div class="text-truncate">${esc(q.text)}</div></td>
+        <td><span class="badge ${q.status === 'publicado' ? 'badge-done' : 'badge-pending'}">${q.status}</span></td>
+        <td>${q.status === 'pendiente' ? `<button class="btn btn-primary btn-sm" onclick="publicarDesdeQueue('${q.id}')">Publicar</button>` : '&#10003;'}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ═══════════════════════ PUBLISH TO LINKEDIN ═══════════════════════
+function publicarLinkedIn() {
+  const txt = document.getElementById('post-generado').value.trim();
+  if (!txt) { toast('No hay post generado para publicar', 'err'); return; }
+  window.open('https://www.linkedin.com/sharing/share-offsite/?text=' + encodeURIComponent(txt), '_blank');
+}
+
+// ═══════════════════════ DASHBOARD ═══════════════════════
+function renderDashboard() {
+  updateMetrics();
+
+  // Proximas publicaciones
+  const qEl = document.getElementById('dash-queue-list');
+  const upcoming = state.queue.filter(q => q.status === 'pendiente').slice(0, 3);
+  if (upcoming.length === 0) {
+    qEl.innerHTML = '<div class="empty">Sin posts programados</div>';
+  } else {
+    qEl.innerHTML = upcoming.map(q => `
+      <div class="status-row">
+        <span class="dot dot-warn"></span>
+        <span>${formatDate(q.date)}</span>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem;color:var(--text-muted)">${esc(q.text.substring(0, 60))}...</span>
+      </div>`).join('');
+  }
+
+  // Ultimas noticias
+  const nEl = document.getElementById('dash-news-list');
+  const recent = state.savedNews.slice(0, 3);
+  if (recent.length === 0) {
+    nEl.innerHTML = '<div class="empty">Sin noticias guardadas</div>';
+  } else {
+    nEl.innerHTML = recent.map(n => `
+      <div class="status-row">
+        <span class="badge badge-cat" style="flex-shrink:0">${esc(n.category)}</span>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem">${esc(n.title)}</span>
+      </div>`).join('');
+  }
+}
+
+function updateMetrics() {
+  document.getElementById('m-programados').textContent = state.queue.length;
+  document.getElementById('m-pendientes').textContent = state.queue.filter(q => q.status === 'pendiente').length;
+  document.getElementById('m-publicados').textContent = state.queue.filter(q => q.status === 'publicado').length;
+  document.getElementById('m-noticias').textContent = state.savedNews.length;
+}
+
+// ═══════════════════════ UTILS ═══════════════════════
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch { return iso; }
+}
+
+// ═══════════════════════ INIT ═══════════════════════
+(function init() {
+  // Set default date to tomorrow
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  document.getElementById('post-fecha').value = tomorrow.toISOString().split('T')[0];
+
+  loadProfile();
+  checkHealth();
+  updateMetrics();
+
+  // Live preview sync
+  document.getElementById('post-generado').addEventListener('input', updateCounter);
+})();
+</script>
+</body>
+</html>
